@@ -1,0 +1,2618 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Архив Нулль</title>
+    <meta name="description" content="Пиксельная мини-игра в стиле 8-битного босс-файта с диалогами, уклонением в рамке и выбором пощады." />
+    <meta property="og:title" content="Архив Нулль" />
+    <meta property="og:description" content="Пиксельная мини-игра в стиле 8-битного босс-файта с диалогами, уклонением в рамке и выбором пощады." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: #000000;
+        color: #ffffff;
+        font-family: "Courier New", Consolas, Monaco, monospace;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+
+      #stage {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #000000;
+      }
+
+      #canvas-wrap {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px;
+      }
+
+      #game {
+        display: block;
+        width: min(100%, calc((100vh - 12px) * 4 / 3));
+        height: auto;
+        max-height: 100%;
+        aspect-ratio: 4 / 3;
+        background: #000000;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        border: 2px solid #1e293b;
+        cursor: pointer;
+      }
+
+      #touch-controls {
+        display: none;
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 680px;
+        padding: 8px 16px 14px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: #050507;
+        border-top: 1px solid #1f2937;
+      }
+
+      body.touch-enabled #game {
+        width: min(100%, calc((100vh - 170px) * 4 / 3));
+      }
+
+      body.touch-enabled #touch-controls {
+        display: flex;
+      }
+
+      #joy-base {
+        position: relative;
+        width: 118px;
+        height: 118px;
+        border-radius: 50%;
+        border: 2px solid #94a3b8;
+        background: rgba(255, 255, 255, 0.05);
+        touch-action: none;
+        flex-shrink: 0;
+      }
+
+      #joy-cross-h,
+      #joy-cross-v {
+        position: absolute;
+        background: rgba(148, 163, 184, 0.25);
+        pointer-events: none;
+      }
+
+      #joy-cross-h {
+        left: 16px;
+        right: 16px;
+        top: 50%;
+        height: 2px;
+        transform: translateY(-50%);
+      }
+
+      #joy-cross-v {
+        top: 16px;
+        bottom: 16px;
+        left: 50%;
+        width: 2px;
+        transform: translateX(-50%);
+      }
+
+      #joy-knob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 44px;
+        height: 44px;
+        margin-left: -22px;
+        margin-top: -22px;
+        border-radius: 50%;
+        border: 2px solid #ffffff;
+        background: #1e293b;
+        pointer-events: none;
+      }
+
+      .touch-btns {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .t-btn {
+        font-family: "Courier New", Consolas, monospace;
+        font-weight: bold;
+        color: #ffffff;
+        background: #0f172a;
+        border: 2px solid #ffffff;
+        min-width: 58px;
+        height: 58px;
+        padding: 0 12px;
+        font-size: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.1;
+        cursor: pointer;
+      }
+
+      .t-btn:active,
+      .t-btn.pressed {
+        background: #ffffff;
+        color: #000000;
+      }
+
+      .t-btn.ok {
+        border-color: #facc15;
+        color: #facc15;
+      }
+
+      .t-btn.ok.pressed {
+        background: #facc15;
+        color: #000000;
+      }
+
+      .t-btn.pause {
+        min-width: 46px;
+        height: 46px;
+        font-size: 13px;
+        border-color: #94a3b8;
+        color: #cbd5e1;
+      }
+
+      .t-sub {
+        font-size: 10px;
+        opacity: 0.75;
+        margin-top: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div id="canvas-wrap">
+        <canvas id="game" width="640" height="480" aria-label="Игра Архив Нулль"></canvas>
+      </div>
+      <div id="touch-controls" aria-label="Сенсорное управление">
+        <div id="joy-base" aria-label="Джойстик">
+          <div id="joy-cross-h"></div>
+          <div id="joy-cross-v"></div>
+          <div id="joy-knob"></div>
+        </div>
+        <div class="touch-btns">
+          <button class="t-btn pause" id="btn-pause" type="button">||<span class="t-sub">ПАУЗА</span></button>
+          <button class="t-btn" id="btn-x" type="button">X<span class="t-sub">НАЗАД</span></button>
+          <button class="t-btn ok" id="btn-z" type="button">Z<span class="t-sub">ОК</span></button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // ============================================================
+        // 1. CANVAS & CORE CONSTANTS
+        // ============================================================
+        const W = 640;
+        const H = 480;
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        const FONT = 'bold 17px "Courier New", Consolas, Monaco, monospace';
+        const FONT_SM = 'bold 13px "Courier New", Consolas, Monaco, monospace';
+        const FONT_LG = 'bold 34px "Courier New", Consolas, Monaco, monospace';
+        const FONT_MD = 'bold 21px "Courier New", Consolas, Monaco, monospace';
+
+        const MAX_HP = 20;
+        const MAX_ATTEMPTS = 3;
+
+        // ============================================================
+        // 2. PIXEL ART SPRITES
+        // ============================================================
+        // 14x14 Heart Soul
+        const HEART_SPRITE = [
+          '00111000011100',
+          '01111100111110',
+          '11111111111111',
+          '11111111111111',
+          '11111111111111',
+          '11111111111111',
+          '01111111111110',
+          '00111111111100',
+          '00011111111000',
+          '00001111110000',
+          '00000111100000',
+          '00000011000000',
+          '00000000000000',
+          '00000000000000',
+        ];
+
+        // 12x14 Archive Page
+        const PAGE_SPRITE = [
+          '111111111000',
+          '122222221100',
+          '123333221210',
+          '122222221111',
+          '123333333321',
+          '122222222221',
+          '123333332221',
+          '122222222221',
+          '123333333221',
+          '122222222221',
+          '123332222221',
+          '122222222221',
+          '111111111111',
+          '000000000000',
+        ];
+
+        // 10x10 Ink Blot
+        const INK_SPRITE = [
+          '0001110000',
+          '0012221000',
+          '0122322100',
+          '1223332210',
+          '1233333211',
+          '1233333221',
+          '0123332210',
+          '0012222100',
+          '0001111000',
+          '0000010000',
+        ];
+
+        // 32x36 Archivist Null Body (drawn at 3x scale = 96x108)
+        // 0: empty, 1: light cloth, 2: mid cloth, 3: dark cloth, 4: void face/inner, 5: trim
+        const BOSS_SPRITE = [
+          '00000000000011111111000000000000',
+          '00000000001122222222110000000000',
+          '00000000012221111112221000000000',
+          '00000000122114444441122100000000',
+          '00000001221444444444412210000000',
+          '00000012214444444444441221000000',
+          '00000012144444444444444121000000',
+          '00000122144444444444444122100000',
+          '00000121444444444444444412100000',
+          '00000121444444444444444412100000',
+          '00000121444444444444444412100000',
+          '00000122144444444444444122100000',
+          '00000012114444444444441121000000',
+          '00000015511144444444111551000000',
+          '00000155221111111111112255100000',
+          '00001225222331155113322252210000',
+          '00012222223322155122332222221000',
+          '00122232223222155122232223222100',
+          '00123332223222155122232223332100',
+          '01223322223222155122232222332210',
+          '01233222223222155122232222233210',
+          '01232222223222155122232222223210',
+          '00112222223222155122232222221100',
+          '00001222223222155122232222210000',
+          '00001222233222155122233222210000',
+          '00012222232222155122223222221000',
+          '00012222332222155122223322221000',
+          '00122222322222155122222322222100',
+          '00122223322222155122222332222100',
+          '00122223222222155122222232222100',
+          '01222233222222155122222233222210',
+          '01222232222222155122222223222210',
+          '01222332222222155122222223322210',
+          '01223322222332155123322222332210',
+          '01233222332223155132223322233210',
+          '00100112201120055002110221100100',
+        ];
+
+        // ============================================================
+        // 3. WEB AUDIO SYNTHESIZER & 8-BIT SEQUENCER
+        // ============================================================
+        class AudioEngine {
+          constructor() {
+            this.ctx = null;
+            this.master = null;
+            this.muted = false;
+            this.musicMode = 'none'; // none | calm | cracks | madness | break | victory | gameover
+            this.stepIndex = 0;
+            this.stepTimer = 0;
+            this.voiceCooldown = 0;
+          }
+
+          ensure() {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return false;
+              this.ctx = new AC();
+              this.master = this.ctx.createGain();
+              this.master.gain.value = this.muted ? 0 : 0.28;
+              this.master.connect(this.ctx.destination);
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            return true;
+          }
+
+          toggleMute() {
+            this.muted = !this.muted;
+            if (this.master && this.ctx) {
+              this.master.gain.setValueAtTime(this.muted ? 0 : 0.28, this.ctx.currentTime);
+            }
+          }
+
+          tone(freq, dur, type = 'square', vol = 0.2, slideTo = null, delay = 0) {
+            if (this.muted || !this.ensure()) return;
+            try {
+              const t = this.ctx.currentTime + delay;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = type;
+              osc.frequency.setValueAtTime(Math.max(30, freq), t);
+              if (slideTo !== null) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+              }
+              gain.gain.setValueAtTime(0.0001, t);
+              gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+              gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+              osc.connect(gain);
+              gain.connect(this.master);
+              osc.start(t);
+              osc.stop(t + dur + 0.02);
+            } catch (_) {}
+          }
+
+          noise(dur, vol = 0.22) {
+            if (this.muted || !this.ensure()) return;
+            try {
+              const sr = this.ctx.sampleRate;
+              const len = Math.max(1, Math.floor(sr * dur));
+              const buf = this.ctx.createBuffer(1, len, sr);
+              const data = buf.getChannelData(0);
+              for (let i = 0; i < len; i++) {
+                data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+              }
+              const src = this.ctx.createBufferSource();
+              src.buffer = buf;
+              const gain = this.ctx.createGain();
+              gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+              src.connect(gain);
+              gain.connect(this.master);
+              src.start();
+            } catch (_) {}
+          }
+
+          playVoice(madness = 0, isWhisper = false, isNarrator = false) {
+            if (this.voiceCooldown > 0) return;
+            this.voiceCooldown = 0.042;
+            if (isNarrator) {
+              this.tone(420 + Math.random() * 40, 0.035, 'square', 0.11);
+              return;
+            }
+            if (isWhisper) {
+              this.tone(310 + Math.random() * 25, 0.06, 'sine', 0.14);
+              return;
+            }
+            const base = 215 - madness * 95;
+            const jitter = (Math.random() - 0.5) * (18 + madness * 75);
+            const wave = madness > 0.65 ? 'sawtooth' : 'square';
+            const dur = madness > 0.65 ? 0.055 : 0.042;
+            this.tone(base + jitter, dur, wave, 0.14);
+          }
+
+          sfxSelect() {
+            this.tone(680, 0.045, 'square', 0.14);
+          }
+
+          sfxConfirm() {
+            this.tone(520, 0.05, 'square', 0.16, null, 0);
+            this.tone(780, 0.07, 'square', 0.16, null, 0.045);
+          }
+
+          sfxBack() {
+            this.tone(440, 0.05, 'square', 0.14, 260, 0);
+          }
+
+          sfxWarn() {
+            this.tone(860, 0.035, 'triangle', 0.08);
+          }
+
+          sfxHit() {
+            this.noise(0.14, 0.34);
+            this.tone(175, 0.18, 'sawtooth', 0.28, 52);
+          }
+
+          sfxHeal() {
+            this.tone(523.25, 0.08, 'triangle', 0.2, null, 0);
+            this.tone(659.25, 0.08, 'triangle', 0.2, null, 0.07);
+            this.tone(783.99, 0.14, 'triangle', 0.22, null, 0.14);
+          }
+
+          sfxGlitch() {
+            this.noise(0.08, 0.18);
+            this.tone(95 + Math.random() * 200, 0.06, 'sawtooth', 0.18, 65);
+          }
+
+          sfxCrack() {
+            this.noise(0.12, 0.26);
+            this.tone(240, 0.16, 'square', 0.24, 70);
+          }
+
+          sfxShatter() {
+            this.noise(0.32, 0.35);
+            this.tone(300, 0.35, 'sawtooth', 0.24, 48);
+          }
+
+          sfxSpare() {
+            const notes = [349.23, 440, 523.25, 698.46];
+            notes.forEach((n, idx) => this.tone(n, 0.28, 'triangle', 0.18, null, idx * 0.08));
+          }
+
+          setMusic(mode) {
+            if (this.musicMode !== mode) {
+              this.musicMode = mode;
+              this.stepIndex = 0;
+              this.stepTimer = 0;
+            }
+          }
+
+          update(dt, paused) {
+            if (this.voiceCooldown > 0) this.voiceCooldown = Math.max(0, this.voiceCooldown - dt);
+            if (paused || this.musicMode === 'none' || this.musicMode === 'break') return;
+
+            const patterns = {
+              calm: {
+                stepDur: 0.26,
+                arp: [293.66, 349.23, 440.0, 349.23, 329.63, 392.0, 440.0, 329.63],
+                bass: [146.83, 0, 146.83, 0, 130.81, 0, 110.0, 0],
+                wave: 'triangle',
+                vol: 0.09,
+              },
+              cracks: {
+                stepDur: 0.20,
+                arp: [293.66, 349.23, 415.3, 349.23, 277.18, 349.23, 440.0, 311.13],
+                bass: [146.83, 0, 138.59, 0, 130.81, 0, 110.0, 123.47],
+                wave: 'square',
+                vol: 0.075,
+              },
+              madness: {
+                stepDur: 0.155,
+                arp: [277.18, 311.13, 415.3, 293.66, 261.63, 392.0, 311.13, 246.94],
+                bass: [110.0, 116.54, 103.83, 0, 98.0, 123.47, 92.5, 0],
+                wave: 'sawtooth',
+                vol: 0.075,
+              },
+              victory: {
+                stepDur: 0.31,
+                arp: [349.23, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 392.0],
+                bass: [174.61, 0, 164.81, 0, 146.83, 0, 130.81, 0],
+                wave: 'sine',
+                vol: 0.11,
+              },
+              gameover: {
+                stepDur: 0.48,
+                arp: [293.66, 261.63, 233.08, 220.0, 196.0, 174.61, 164.81, 146.83],
+                bass: [73.42, 0, 0, 0, 65.41, 0, 0, 0],
+                wave: 'triangle',
+                vol: 0.09,
+              },
+            };
+
+            const p = patterns[this.musicMode];
+            if (!p) return;
+
+            this.stepTimer -= dt;
+            if (this.stepTimer <= 0) {
+              this.stepTimer += p.stepDur;
+              const i = this.stepIndex % p.arp.length;
+              this.stepIndex++;
+
+              let note = p.arp[i];
+              if (this.musicMode === 'madness' && Math.random() < 0.22) {
+                note *= Math.random() < 0.5 ? 0.94 : 1.06;
+              }
+              if (note > 0 && !(this.musicMode === 'madness' && Math.random() < 0.12)) {
+                this.tone(note, p.stepDur * 0.85, p.wave, p.vol);
+              }
+              const b = p.bass[i];
+              if (b > 0) {
+                this.tone(b, p.stepDur * 1.4, 'triangle', p.vol * 0.85);
+              }
+            }
+          }
+        }
+
+        const audio = new AudioEngine();
+
+        // ============================================================
+        // 4. INPUT SYSTEM (KEYBOARD + MOUSE + TOUCH JOYSTICK)
+        // ============================================================
+        const keys = Object.create(null);
+        const justPressed = Object.create(null);
+        const joyVector = { x: 0, y: 0 };
+        let joyMenuLock = { x: 0, y: 0 };
+
+        function triggerActionKey(code) {
+          justPressed[code] = true;
+        }
+
+        window.addEventListener('keydown', (e) => {
+          audio.ensure();
+          const code = e.code;
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(code)) {
+            e.preventDefault();
+          }
+          if (!keys[code]) {
+            justPressed[code] = true;
+          }
+          keys[code] = true;
+          if (code === 'KeyM') {
+            audio.toggleMute();
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          keys[e.code] = false;
+        });
+
+        // Touch detection & controls
+        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        if (isTouchDevice) {
+          document.body.classList.add('touch-enabled');
+        }
+
+        const joyBase = document.getElementById('joy-base');
+        const joyKnob = document.getElementById('joy-knob');
+        let activeJoyTouch = null;
+
+        function updateJoystick(clientX, clientY) {
+          const rect = joyBase.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const maxR = rect.width * 0.36;
+          let dx = clientX - cx;
+          let dy = clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          const nx = dx / maxR;
+          const ny = dy / maxR;
+          joyVector.x = Math.abs(nx) < 0.18 ? 0 : nx;
+          joyVector.y = Math.abs(ny) < 0.18 ? 0 : ny;
+
+          // Discrete menu navigation impulses
+          const dirX = nx > 0.55 ? 1 : nx < -0.55 ? -1 : 0;
+          const dirY = ny > 0.55 ? 1 : ny < -0.55 ? -1 : 0;
+          if (dirX !== joyMenuLock.x) {
+            if (dirX === 1) triggerActionKey('ArrowRight');
+            if (dirX === -1) triggerActionKey('ArrowLeft');
+            joyMenuLock.x = dirX;
+          }
+          if (dirY !== joyMenuLock.y) {
+            if (dirY === 1) triggerActionKey('ArrowDown');
+            if (dirY === -1) triggerActionKey('ArrowUp');
+            joyMenuLock.y = dirY;
+          }
+        }
+
+        function resetJoystick() {
+          activeJoyTouch = null;
+          joyVector.x = 0;
+          joyVector.y = 0;
+          joyMenuLock.x = 0;
+          joyMenuLock.y = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        joyBase.addEventListener('pointerdown', (e) => {
+          audio.ensure();
+          document.body.classList.add('touch-enabled');
+          activeJoyTouch = e.pointerId;
+          joyBase.setPointerCapture(e.pointerId);
+          updateJoystick(e.clientX, e.clientY);
+        });
+        joyBase.addEventListener('pointermove', (e) => {
+          if (activeJoyTouch === e.pointerId) {
+            updateJoystick(e.clientX, e.clientY);
+          }
+        });
+        joyBase.addEventListener('pointerup', (e) => {
+          if (activeJoyTouch === e.pointerId) resetJoystick();
+        });
+        joyBase.addEventListener('pointercancel', resetJoystick);
+
+        function bindTouchButton(el, keyCode) {
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            audio.ensure();
+            el.classList.add('pressed');
+            keys[keyCode] = true;
+            triggerActionKey(keyCode);
+          });
+          const up = () => {
+            el.classList.remove('pressed');
+            keys[keyCode] = false;
+          };
+          el.addEventListener('pointerup', up);
+          el.addEventListener('pointercancel', up);
+          el.addEventListener('pointerleave', up);
+        }
+
+        bindTouchButton(document.getElementById('btn-z'), 'KeyZ');
+        bindTouchButton(document.getElementById('btn-x'), 'KeyX');
+        bindTouchButton(document.getElementById('btn-pause'), 'Escape');
+
+        function wasPressed(list) {
+          for (const k of list) {
+            if (justPressed[k]) return true;
+          }
+          return false;
+        }
+
+        function isDown(list) {
+          for (const k of list) {
+            if (keys[k]) return true;
+          }
+          return false;
+        }
+
+        function clearJustPressed() {
+          for (const k in justPressed) {
+            justPressed[k] = false;
+          }
+        }
+
+        // ============================================================
+        // 5. STORY TEXTS & PHASE SCRIPTING
+        // ============================================================
+        const INTRO_LINES = [
+          { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Тише, гость. Не топай между стеллажами.' },
+          { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Ты вошёл в Зал Архива. Здесь хранится всё, что мир решил забыть.' },
+          { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Моё имя почти стёрлось с обложек... но я всё ещё веду опись.' },
+          { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Когда уходит последний читатель, страница превращается в пустоту.' },
+          { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Не уходи. Позволь мне записать тебя... навсегда.' },
+        ];
+
+        const PHASE_NAMES = {
+          1: 'Фаза 1: Спокойствие',
+          2: 'Фаза 2: Трещины',
+          3: 'Фаза 3: Безумие',
+        };
+
+        const PHASE_OPENERS = {
+          1: [{ speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Не волнуйся. Это займёт лишь мгновение вечности.' }],
+          2: [{ speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Почему ты отступаешь? Чернила уже ~~высохли~~ пролились!' }],
+          3: [{ speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Я НЕ СТАНУ ПУСТЫМ МЕСТОМ! ОСТАНЬСЯ НА СТРАНИЦЕ!' }],
+        };
+
+        // ============================================================
+        // 6. GAME STATE MACHINE
+        // ============================================================
+        const state = {
+          mode: 'title', // title | intro | dialogue | dodge | menu | pause | retry | win | lose
+          prevModeBeforePause: 'menu',
+          time: 0,
+          fadeAlpha: 1,
+          fadeTarget: 0,
+          fadeCallback: null,
+
+          phase: 1,
+          attemptsUsed: 0, // 0 -> Попытка 1/3, max 3
+          hp: MAX_HP,
+          madness: 0.05, // 0..1
+          empathyCount: 0,
+          spared: false,
+          items: [
+            { id: 'tea', name: 'Чай из архива', heal: 8, used: false, desc: '+8 HP' },
+            { id: 'bookmark', name: 'Закладка', heal: 5, used: false, desc: '+5 HP' },
+          ],
+
+          // Visual FX
+          shakeTime: 0,
+          shakeMag: 0,
+          glitchBurst: 0,
+          bossAlpha: 1,
+          bossEyeMode: 'calm', // calm | wide | crazy | sad
+          particles: [],
+          dust: [],
+          shards: [],
+
+          // Dialogue state
+          dialogueQueue: [],
+          dialogueIndex: 0,
+          typeIndex: 0,
+          typeTimer: 0,
+          afterDialogue: null, // 'phaseDodge' | 'menu' | 'nextPhase' | 'win' | 'lose'
+
+          // Menu state
+          menuLayer: 'root', // root | act | item | mercy
+          rootIndex: 0, // 0 ДЕЙСТВИЕ, 1 ПРЕДМЕТ, 2 ПОЩАДА
+          subIndex: 0,
+          pauseIndex: 0,
+          menuHint: '* Архивариус Нулль молча перелистывает пустую книгу.',
+
+          // Dodge / Battle Arena
+          box: { x: 215, y: 210, w: 210, h: 166, baseX: 215, baseY: 210 },
+          soul: {
+            x: 320,
+            y: 295,
+            vx: 0,
+            vy: 0,
+            size: 14,
+            speed: 148,
+            blue: false,
+            onGround: false,
+            invuln: 0,
+          },
+          dodgeTimer: 0,
+          dodgeDuration: 13,
+          attackCooldown: 0,
+          subWaveTimer: 0,
+          blueSegmentTriggered: false,
+          lucidityTriggered: false,
+          lucidityActive: false,
+          lucidityTimer: 0,
+          lucidityResumed: false,
+          warnings: [],
+          bullets: [],
+
+          // Ending & Retry timers
+          endTimer: 0,
+          shatterStage: 0,
+          retryTimer: 0,
+          clickableZones: [],
+        };
+
+        // Initialize background archive dust
+        for (let i = 0; i < 28; i++) {
+          state.dust.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            vy: 6 + Math.random() * 10,
+            vx: (Math.random() - 0.5) * 6,
+            alpha: 0.12 + Math.random() * 0.2,
+          });
+        }
+
+        function resetFullGame() {
+          state.phase = 1;
+          state.attemptsUsed = 0;
+          state.hp = MAX_HP;
+          state.madness = 0.05;
+          state.empathyCount = 0;
+          state.spared = false;
+          state.bossAlpha = 1;
+          state.bossEyeMode = 'calm';
+          state.items.forEach((it) => (it.used = false));
+          state.particles = [];
+          state.shards = [];
+          state.warnings = [];
+          state.bullets = [];
+          state.rootIndex = 0;
+          state.subIndex = 0;
+          state.menuLayer = 'root';
+          state.menuHint = '* Архивариус Нулль ждёт вашего следующего слова.';
+          startIntro();
+        }
+
+        function startFade(callback) {
+          state.fadeTarget = 1;
+          state.fadeCallback = () => {
+            callback();
+            state.fadeTarget = 0;
+            state.fadeCallback = null;
+          };
+        }
+
+        function startIntro() {
+          state.mode = 'intro';
+          audio.setMusic('calm');
+          queueDialogue(INTRO_LINES, () => {
+            beginPhase(1, false);
+          });
+        }
+
+        function beginPhase(phaseNum, isRetry) {
+          state.phase = phaseNum;
+          state.warnings = [];
+          state.bullets = [];
+          state.soul.blue = false;
+          state.soul.invuln = 0;
+          state.soul.vx = 0;
+          state.soul.vy = 0;
+          state.blueSegmentTriggered = false;
+          state.lucidityTriggered = false;
+          state.lucidityActive = false;
+          state.lucidityResumed = false;
+
+          if (phaseNum === 1) {
+            state.madness = Math.min(state.madness, 0.25);
+            state.bossEyeMode = 'calm';
+            audio.setMusic('calm');
+          } else if (phaseNum === 2) {
+            state.madness = Math.max(0.45, Math.min(0.65, state.madness + 0.25));
+            state.bossEyeMode = 'wide';
+            audio.setMusic('cracks');
+          } else {
+            state.madness = Math.max(0.82, state.madness);
+            state.bossEyeMode = 'crazy';
+            audio.setMusic('madness');
+            state.glitchBurst = 0.45;
+            triggerShake(0.4, 5);
+          }
+
+          if (isRetry) {
+            queueDialogue(
+              [
+                {
+                  speaker: 'АРХИВАРИУС НУЛЛЬ',
+                  text: 'Ты снова здесь... Страницы не отпускают того, кто однажды открыл книгу.',
+                },
+              ],
+              () => startDodgePhase()
+            );
+          } else {
+            queueDialogue(PHASE_OPENERS[phaseNum], () => startDodgePhase());
+          }
+        }
+
+        function queueDialogue(lines, onComplete) {
+          state.mode = state.mode === 'intro' ? 'intro' : 'dialogue';
+          state.dialogueQueue = lines.map((l) => ({
+            speaker: l.speaker || '',
+            text: l.text,
+            whisper: !!l.whisper,
+          }));
+          state.dialogueIndex = 0;
+          state.typeIndex = 0;
+          state.typeTimer = 0;
+          state.afterDialogue = onComplete;
+        }
+
+        function startDodgePhase() {
+          state.mode = 'dodge';
+          state.warnings = [];
+          state.bullets = [];
+          state.soul.blue = false;
+          state.soul.vx = 0;
+          state.soul.vy = 0;
+          state.soul.invuln = 0;
+          state.box.w = 216;
+          state.box.h = 164;
+          state.box.baseX = (W - state.box.w) / 2;
+          state.box.baseY = 210;
+          state.box.x = state.box.baseX;
+          state.box.y = state.box.baseY;
+          state.soul.x = state.box.x + state.box.w / 2;
+          state.soul.y = state.box.y + state.box.h / 2;
+
+          state.dodgeTimer = 0;
+          state.dodgeDuration = state.phase === 1 ? 13.0 : state.phase === 2 ? 17.5 : 18.5;
+          state.attackCooldown = 0.45;
+          state.subWaveTimer = 0.9;
+          state.blueSegmentTriggered = false;
+          state.lucidityTriggered = false;
+          state.lucidityActive = false;
+          state.lucidityResumed = false;
+
+          if (state.phase === 1) audio.setMusic('calm');
+          if (state.phase === 2) audio.setMusic('cracks');
+          if (state.phase === 3) audio.setMusic('madness');
+        }
+
+        function enterPlayerMenu() {
+          state.mode = 'menu';
+          state.menuLayer = 'root';
+          state.subIndex = 0;
+          state.warnings = [];
+          state.bullets = [];
+          state.soul.blue = false;
+
+          if (state.phase === 1) {
+            state.menuHint = '* В зале пахнет старой бумагой и холодной пылью.';
+          } else if (state.phase === 2) {
+            state.menuHint = '* По мантии Архивариуса ползут тонкие трещины.';
+          } else {
+            state.menuHint =
+              state.empathyCount >= 2
+                ? '* Его взгляд дрожит. Кажется, ПОЩАДА теперь дойдёт до него.'
+                : '* Нулль кричит, но в глубине глаз мелькает страх забвения.';
+          }
+        }
+
+        // ============================================================
+        // 7. PARTICLES, SHAKE & DAMAGE
+        // ============================================================
+        function triggerShake(dur, mag) {
+          state.shakeTime = Math.max(state.shakeTime, dur);
+          state.shakeMag = Math.max(state.shakeMag, mag);
+        }
+
+        function spawnParticles(x, y, color, count, speed = 85) {
+          for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = (0.35 + Math.random() * 0.75) * speed;
+            state.particles.push({
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              life: 0.45 + Math.random() * 0.35,
+              maxLife: 0.8,
+              size: Math.random() < 0.5 ? 3 : 4,
+              color,
+            });
+          }
+        }
+
+        function damagePlayer(amount) {
+          if (state.soul.invuln > 0 || state.mode !== 'dodge' || state.lucidityActive) return;
+          state.hp = Math.max(0, state.hp - amount);
+          state.soul.invuln = 1.05;
+          audio.sfxHit();
+          triggerShake(0.24, 6);
+          spawnParticles(state.soul.x, state.soul.y, '#ef4444', 14, 115);
+
+          if (state.hp <= 0) {
+            handlePlayerDefeat();
+          }
+        }
+
+        function handlePlayerDefeat() {
+          state.attemptsUsed++;
+          state.warnings = [];
+          state.bullets = [];
+
+          if (state.attemptsUsed >= MAX_ATTEMPTS) {
+            // Game Over ending
+            state.mode = 'lose';
+            state.endTimer = 0;
+            state.shatterStage = 0;
+            audio.setMusic('none');
+            audio.sfxShatter();
+            triggerShake(0.5, 9);
+            spawnSoulShards(state.soul.x, state.soul.y);
+          } else {
+            // Retry current phase
+            state.mode = 'retry';
+            state.retryTimer = 0;
+            audio.setMusic('none');
+            audio.sfxCrack();
+            triggerShake(0.25, 5);
+          }
+        }
+
+        function spawnSoulShards(cx, cy) {
+          state.shards = [];
+          for (let i = 0; i < 16; i++) {
+            const a = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.3;
+            const s = 55 + Math.random() * 110;
+            state.shards.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(a) * s,
+              vy: Math.sin(a) * s - 45,
+              size: 4 + Math.floor(Math.random() * 4),
+            });
+          }
+        }
+
+        // ============================================================
+        // 8. SEPARATE ATTACK SPAWNERS & PHASE PATTERNS
+        // ============================================================
+        function addWarning(warn) {
+          state.warnings.push({ ...warn, timer: 0.5, maxTimer: 0.5 });
+          audio.sfxWarn();
+        }
+
+        // Attack 1: Falling Archive Pages
+        function spawnFallingPage(x, speed, swayAmp) {
+          addWarning({
+            kind: 'page_lane',
+            x,
+            y: state.box.y,
+            h: state.box.h,
+            onExpire: () => {
+              state.bullets.push({
+                kind: 'page',
+                x,
+                baseX: x,
+                y: state.box.y - 10,
+                vy: speed,
+                swayAmp,
+                swayPhase: Math.random() * Math.PI * 2,
+                w: 12,
+                h: 14,
+                dmg: state.phase === 1 ? 3 : 4,
+              });
+            },
+          });
+        }
+
+        // Attack 2: Horizontal Text Line Beam
+        const ARCHIVE_WORDS = ['СТР. 404', 'ЗАБЫТО', 'ПУСТО', 'НЕ СТИРАЙ', 'АРХИВ', 'НУЛЛЬ'];
+        function spawnTextBeam(y, fromLeft, speed) {
+          const text = ARCHIVE_WORDS[Math.floor(Math.random() * ARCHIVE_WORDS.length)];
+          addWarning({
+            kind: 'h_line',
+            y,
+            fromLeft,
+            onExpire: () => {
+              state.bullets.push({
+                kind: 'text_beam',
+                x: fromLeft ? state.box.x - 42 : state.box.x + state.box.w + 42,
+                y,
+                vx: fromLeft ? speed : -speed,
+                w: 68,
+                h: 14,
+                label: text,
+                dmg: state.phase === 1 ? 3 : 4,
+              });
+            },
+          });
+        }
+
+        // Attack 3: Aimed / Angled Ink Blot
+        function spawnInkBlot(sx, sy, tx, ty, speed) {
+          const ang = Math.atan2(ty - sy, tx - sx);
+          addWarning({
+            kind: 'aim_line',
+            sx,
+            sy,
+            ang,
+            onExpire: () => {
+              state.bullets.push({
+                kind: 'ink_blot',
+                x: sx,
+                y: sy,
+                vx: Math.cos(ang) * speed,
+                vy: Math.sin(ang) * speed,
+                w: 10,
+                h: 10,
+                dmg: 4,
+              });
+            },
+          });
+        }
+
+        // Attack 4: Blue Gravity Floor Barrier
+        function spawnFloorBar(fromLeft, barHeight, speed) {
+          addWarning({
+            kind: 'floor_warn',
+            fromLeft,
+            barHeight,
+            onExpire: () => {
+              state.bullets.push({
+                kind: 'floor_bar',
+                x: fromLeft ? state.box.x - 16 : state.box.x + state.box.w + 16,
+                y: state.box.y + state.box.h - barHeight / 2,
+                vx: fromLeft ? speed : -speed,
+                w: 16,
+                h: barHeight,
+                dmg: 4,
+              });
+            },
+          });
+        }
+
+        function updatePhase1Attacks(dt) {
+          state.attackCooldown -= dt;
+          state.subWaveTimer -= dt;
+
+          if (state.attackCooldown <= 0) {
+            state.attackCooldown = 0.72;
+            const laneX = state.box.x + 18 + Math.random() * (state.box.w - 36);
+            spawnFallingPage(laneX, 96 + Math.random() * 24, 10 + Math.random() * 8);
+          }
+
+          if (state.subWaveTimer <= 0) {
+            state.subWaveTimer = 1.85;
+            // Choose one of 3 vertical lanes so there is always wide safe space
+            const lane = Math.floor(Math.random() * 3);
+            const y = state.box.y + 30 + lane * 52;
+            const fromLeft = Math.random() < 0.5;
+            spawnTextBeam(y, fromLeft, 138);
+          }
+        }
+
+        function updatePhase2Attacks(dt) {
+          // Box gently sways horizontally
+          state.box.x = state.box.baseX + Math.sin(state.dodgeTimer * 1.45) * 26;
+
+          // At t = 7.5s -> switch to Blue Gravity segment for 7 seconds!
+          if (!state.blueSegmentTriggered && state.dodgeTimer >= 7.2) {
+            state.blueSegmentTriggered = true;
+            state.soul.blue = true;
+            state.soul.vy = 0;
+            state.bullets = [];
+            state.warnings = [];
+            state.attackCooldown = 0.65;
+            audio.sfxGlitch();
+          }
+
+          if (state.soul.blue && state.dodgeTimer >= 14.4) {
+            state.soul.blue = false;
+          }
+
+          if (state.soul.blue) {
+            state.attackCooldown -= dt;
+            if (state.attackCooldown <= 0) {
+              state.attackCooldown = 1.28;
+              const fromLeft = Math.random() < 0.5;
+              const barH = 26 + Math.floor(Math.random() * 14);
+              spawnFloorBar(fromLeft, barH, 135);
+            }
+          } else {
+            state.attackCooldown -= dt;
+            state.subWaveTimer -= dt;
+            if (state.attackCooldown <= 0) {
+              state.attackCooldown = 0.68;
+              // Spawn ink blot from top/left/right edge aimed near player (with slight offset)
+              const edge = Math.floor(Math.random() * 3);
+              let sx, sy;
+              if (edge === 0) {
+                sx = state.box.x + 14 + Math.random() * (state.box.w - 28);
+                sy = state.box.y - 8;
+              } else if (edge === 1) {
+                sx = state.box.x - 8;
+                sy = state.box.y + 18 + Math.random() * (state.box.h - 36);
+              } else {
+                sx = state.box.x + state.box.w + 8;
+                sy = state.box.y + 18 + Math.random() * (state.box.h - 36);
+              }
+              const tx = state.soul.x + (Math.random() - 0.5) * 24;
+              const ty = state.soul.y + (Math.random() - 0.5) * 24;
+              spawnInkBlot(sx, sy, tx, ty, 135 + Math.random() * 25);
+            }
+            if (state.subWaveTimer <= 0) {
+              state.subWaveTimer = 1.55;
+              const laneX = state.box.x + 20 + Math.random() * (state.box.w - 40);
+              spawnFallingPage(laneX, 118, 12);
+            }
+          }
+        }
+
+        function updatePhase3Attacks(dt) {
+          // Mid-phase lucidity beat at 8.2s
+          if (!state.lucidityTriggered && state.dodgeTimer >= 8.2) {
+            state.lucidityTriggered = true;
+            state.lucidityActive = true;
+            state.lucidityTimer = 3.2;
+            state.warnings = [];
+            state.bullets.forEach((b) => spawnParticles(b.x, b.y, '#94a3b8', 3, 40));
+            state.bullets = [];
+            state.bossEyeMode = 'sad';
+            audio.setMusic('break');
+            audio.playVoice(0, true);
+            return;
+          }
+
+          if (state.lucidityActive) {
+            state.lucidityTimer -= dt;
+            if (state.lucidityTimer <= 0) {
+              state.lucidityActive = false;
+              state.lucidityResumed = true;
+              state.bossEyeMode = 'crazy';
+              state.glitchBurst = 0.5;
+              triggerShake(0.35, 6);
+              audio.sfxGlitch();
+              audio.setMusic('madness');
+              state.attackCooldown = 0.4;
+              state.subWaveTimer = 0.8;
+            }
+            return;
+          }
+
+          // Dynamic box shake & sway in Phase 3
+          state.box.x = state.box.baseX + Math.sin(state.dodgeTimer * 2.1) * 32;
+          state.box.y = state.box.baseY + Math.cos(state.dodgeTimer * 1.6) * 8;
+
+          state.attackCooldown -= dt;
+          state.subWaveTimer -= dt;
+
+          if (state.attackCooldown <= 0) {
+            state.attackCooldown = 0.52;
+            if (Math.random() < 0.55) {
+              const laneX = state.box.x + 16 + Math.random() * (state.box.w - 32);
+              spawnFallingPage(laneX, 132 + Math.random() * 28, 14);
+            } else {
+              const side = Math.random() < 0.5 ? -1 : 1;
+              const sx = side < 0 ? state.box.x - 10 : state.box.x + state.box.w + 10;
+              const sy = state.box.y + 16 + Math.random() * (state.box.h - 32);
+              spawnInkBlot(sx, sy, state.soul.x, state.soul.y + (Math.random() - 0.5) * 28, 152);
+            }
+          }
+
+          if (state.subWaveTimer <= 0) {
+            state.subWaveTimer = 1.45;
+            const y = state.box.y + 26 + Math.floor(Math.random() * 3) * 54;
+            spawnTextBeam(y, Math.random() < 0.5, 168);
+            if (Math.random() < 0.45) {
+              state.glitchBurst = 0.14;
+            }
+          }
+        }
+
+        // ============================================================
+        // 9. MENU ACTIONS & OUTCOMES
+        // ============================================================
+        function getActiveMenuOptions() {
+          if (state.menuLayer === 'act') {
+            return [
+              { id: 'talk', label: 'Поговорить' },
+              { id: 'remember', label: 'Вспомнить его имя' },
+              { id: 'silent', label: 'Молчать' },
+            ];
+          }
+          if (state.menuLayer === 'item') {
+            return state.items.map((it) => ({
+              id: it.id,
+              label: it.used ? `${it.name} (использовано)` : `${it.name} (${it.desc})`,
+              disabled: it.used,
+            }));
+          }
+          if (state.menuLayer === 'mercy') {
+            return [{ id: 'spare', label: 'Пощадить Архивариуса' }];
+          }
+          return [];
+        }
+
+        function executeMenuSelection(opt) {
+          if (!opt || opt.disabled) {
+            audio.sfxBack();
+            return;
+          }
+          audio.sfxConfirm();
+
+          if (state.menuLayer === 'act') {
+            if (opt.id === 'talk') {
+              state.empathyCount++;
+              state.madness = Math.max(0, state.madness - 0.12);
+              queueDialogue(
+                [
+                  { speaker: '', text: '* Вы говорите Нуллю, что ни одна книга не должна оставаться без читателя.' },
+                  {
+                    speaker: 'АРХИВАРИУС НУЛЛЬ',
+                    text:
+                      state.phase === 1
+                        ? 'Читатель?.. Давно никто не называл себя так. Но слова не удержат чернила.'
+                        : 'Не говори так, будто меня можно просто... прочесть и закрыть!',
+                  },
+                ],
+                advanceAfterPlayerTurn
+              );
+            } else if (opt.id === 'remember') {
+              state.empathyCount++;
+              state.madness = Math.max(0, state.madness - 0.18);
+              spawnParticles(320, 110, '#fde68a', 12, 60);
+              queueDialogue(
+                [
+                  { speaker: '', text: '* Вы произносите вслух его имя: «Архивариус Нулль».' },
+                  {
+                    speaker: 'АРХИВАРИУС НУЛЛЬ',
+                    text:
+                      state.empathyCount >= 2
+                        ? '...Ты запомнил? Даже после всех вырванных страниц?..'
+                        : 'Откуда ты... Моё имя давно должно было рассыпаться в прах.',
+                    whisper: state.empathyCount >= 2,
+                  },
+                ],
+                advanceAfterPlayerTurn
+              );
+            } else if (opt.id === 'silent') {
+              state.madness = Math.max(0, state.madness - 0.05);
+              queueDialogue(
+                [
+                  { speaker: '', text: '* Вы молча смотрите на пустые стеллажи. Тишина звенит.' },
+                  {
+                    speaker: 'АРХИВАРИУС НУЛЛЬ',
+                    text: 'Молчание... Вот так же молчали все, кто уходил отсюда. Скажи хоть что-то!',
+                  },
+                ],
+                advanceAfterPlayerTurn
+              );
+            }
+          } else if (state.menuLayer === 'item') {
+            const item = state.items.find((i) => i.id === opt.id);
+            if (!item || item.used) return;
+            item.used = true;
+            const before = state.hp;
+            state.hp = Math.min(MAX_HP, state.hp + item.heal);
+            const gained = state.hp - before;
+            audio.sfxHeal();
+            spawnParticles(220, 30, '#facc15', 14, 70);
+            queueDialogue(
+              [
+                {
+                  speaker: '',
+                  text: `* Вы использовали «${item.name}». Восстановлено ${gained} HP!`,
+                },
+              ],
+              advanceAfterPlayerTurn
+            );
+          } else if (state.menuLayer === 'mercy') {
+            if (state.phase === 3 && state.empathyCount >= 2) {
+              // Good Victory!
+              state.spared = true;
+              state.bossEyeMode = 'sad';
+              state.madness = 0;
+              audio.sfxSpare();
+              audio.setMusic('victory');
+              spawnParticles(320, 115, '#fde68a', 26, 95);
+              queueDialogue(
+                [
+                  { speaker: 'АРХИВАРИУС НУЛЛЬ', text: '...Ты не сбежал. И не стёр меня.', whisper: true },
+                  { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Значит, хотя бы одна строчка обо мне останется живой.', whisper: true },
+                  { speaker: 'АРХИВАРИУС НУЛЛЬ', text: 'Спасибо, маленький огонёк. Зал Архива открыт.', whisper: true },
+                ],
+                () => {
+                  state.mode = 'win';
+                  state.endTimer = 0;
+                }
+              );
+            } else {
+              queueDialogue(
+                [
+                  {
+                    speaker: 'АРХИВАРИУС НУЛЛЬ',
+                    text:
+                      state.phase < 3
+                        ? 'Ты не понимаешь... Ещё рано откладывать перо!'
+                        : 'Ты не понимаешь... Ты даже не попытался меня услышать!',
+                  },
+                ],
+                advanceAfterPlayerTurn
+              );
+            }
+          }
+        }
+
+        function advanceAfterPlayerTurn() {
+          if (state.phase < 3) {
+            beginPhase(state.phase + 1, false);
+          } else {
+            // Stay in Phase 3 so player can build empathy / reach Spare
+            startDodgePhase();
+          }
+        }
+
+        // ============================================================
+        // 10. UPDATE LOOP
+        // ============================================================
+        function update(dt) {
+          state.time += dt;
+          audio.update(dt, state.mode === 'pause');
+
+          // Smooth scene fade
+          if (state.fadeAlpha !== state.fadeTarget) {
+            const dir = state.fadeTarget > state.fadeAlpha ? 1 : -1;
+            state.fadeAlpha += dir * dt * 2.6;
+            if ((dir > 0 && state.fadeAlpha >= 1) || (dir < 0 && state.fadeAlpha <= 0)) {
+              state.fadeAlpha = state.fadeTarget;
+              if (state.fadeCallback && state.fadeAlpha === 1) {
+                state.fadeCallback();
+              }
+            }
+          }
+
+          // Dust particles
+          for (const d of state.dust) {
+            d.y += d.vy * dt;
+            d.x += d.vx * dt;
+            if (d.y > H) {
+              d.y = -4;
+              d.x = Math.random() * W;
+            }
+            if (d.x < 0) d.x = W;
+            if (d.x > W) d.x = 0;
+          }
+
+          // Particles
+          for (let i = state.particles.length - 1; i >= 0; i--) {
+            const p = state.particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= dt;
+            if (p.life <= 0) state.particles.splice(i, 1);
+          }
+
+          if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+          if (state.glitchBurst > 0) state.glitchBurst = Math.max(0, state.glitchBurst - dt);
+
+          // Pause toggle
+          if (
+            wasPressed(['Escape']) &&
+            ['intro', 'dialogue', 'dodge', 'menu'].includes(state.mode)
+          ) {
+            state.prevModeBeforePause = state.mode;
+            state.mode = 'pause';
+            state.pauseIndex = 0;
+            audio.sfxSelect();
+            return;
+          }
+
+          if (state.mode === 'pause') {
+            updatePause();
+            return;
+          }
+
+          if (state.mode === 'title') {
+            if (wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              audio.sfxConfirm();
+              startFade(() => resetFullGame());
+            }
+            return;
+          }
+
+          if (state.mode === 'intro' || state.mode === 'dialogue') {
+            updateDialogue(dt);
+            return;
+          }
+
+          if (state.mode === 'menu') {
+            updateMenu();
+            return;
+          }
+
+          if (state.mode === 'dodge') {
+            updateDodge(dt);
+            return;
+          }
+
+          if (state.mode === 'retry') {
+            state.retryTimer += dt;
+            if (state.retryTimer > 0.35 && wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              audio.sfxConfirm();
+              state.hp = MAX_HP;
+              beginPhase(state.phase, true);
+            }
+            return;
+          }
+
+          if (state.mode === 'win') {
+            state.endTimer += dt;
+            state.bossAlpha = Math.max(0, 1 - state.endTimer / 3.2);
+            if (state.endTimer > 3.0 && wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              audio.sfxConfirm();
+              startFade(() => {
+                state.mode = 'title';
+                audio.setMusic('none');
+              });
+            }
+            return;
+          }
+
+          if (state.mode === 'lose') {
+            state.endTimer += dt;
+            for (const s of state.shards) {
+              s.x += s.vx * dt;
+              s.y += s.vy * dt;
+              s.vy += 260 * dt;
+            }
+            if (state.endTimer > 2.2 && wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              audio.sfxConfirm();
+              startFade(() => {
+                resetFullGame();
+              });
+            }
+          }
+        }
+
+        function updatePause() {
+          if (wasPressed(['Escape', 'KeyX'])) {
+            state.mode = state.prevModeBeforePause;
+            audio.sfxBack();
+            return;
+          }
+          if (wasPressed(['ArrowUp', 'KeyW'])) {
+            state.pauseIndex = (state.pauseIndex + 2) % 3;
+            audio.sfxSelect();
+          }
+          if (wasPressed(['ArrowDown', 'KeyS'])) {
+            state.pauseIndex = (state.pauseIndex + 1) % 3;
+            audio.sfxSelect();
+          }
+          if (wasPressed(['Enter', 'KeyZ', 'Space'])) {
+            if (state.pauseIndex === 0) {
+              state.mode = state.prevModeBeforePause;
+              audio.sfxConfirm();
+            } else if (state.pauseIndex === 1) {
+              audio.toggleMute();
+              audio.sfxSelect();
+            } else if (state.pauseIndex === 2) {
+              audio.sfxConfirm();
+              startFade(() => resetFullGame());
+            }
+          }
+        }
+
+        function updateDialogue(dt) {
+          const entry = state.dialogueQueue[state.dialogueIndex];
+          if (!entry) {
+            if (state.afterDialogue) state.afterDialogue();
+            return;
+          }
+          const cleanLen = getCleanTextLength(entry.text);
+          const charsPerSec = state.madness > 0.7 ? 38 : 32;
+
+          if (state.typeIndex < cleanLen) {
+            state.typeTimer += dt * charsPerSec;
+            const prev = Math.floor(state.typeIndex);
+            state.typeIndex = Math.min(cleanLen, state.typeIndex + dt * charsPerSec);
+            if (Math.floor(state.typeIndex) > prev) {
+              const ch = getCleanCharAt(entry.text, Math.floor(state.typeIndex) - 1);
+              if (ch && ch !== ' ') {
+                audio.playVoice(state.madness, entry.whisper, entry.speaker === '');
+              }
+            }
+            if (wasPressed(['KeyX'])) {
+              state.typeIndex = cleanLen;
+            } else if (wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              state.typeIndex = cleanLen;
+            }
+          } else {
+            if (wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              audio.sfxSelect();
+              state.dialogueIndex++;
+              state.typeIndex = 0;
+              state.typeTimer = 0;
+              if (state.dialogueIndex >= state.dialogueQueue.length) {
+                if (state.afterDialogue) state.afterDialogue();
+              }
+            }
+          }
+        }
+
+        function updateMenu() {
+          if (state.menuLayer === 'root') {
+            if (wasPressed(['ArrowLeft', 'KeyA'])) {
+              state.rootIndex = (state.rootIndex + 2) % 3;
+              audio.sfxSelect();
+            }
+            if (wasPressed(['ArrowRight', 'KeyD'])) {
+              state.rootIndex = (state.rootIndex + 1) % 3;
+              audio.sfxSelect();
+            }
+            if (wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              audio.sfxConfirm();
+              state.subIndex = 0;
+              state.menuLayer = state.rootIndex === 0 ? 'act' : state.rootIndex === 1 ? 'item' : 'mercy';
+            }
+          } else {
+            const opts = getActiveMenuOptions();
+            if (wasPressed(['KeyX', 'Backspace'])) {
+              audio.sfxBack();
+              state.menuLayer = 'root';
+              return;
+            }
+            if (wasPressed(['ArrowUp', 'KeyW'])) {
+              state.subIndex = (state.subIndex + opts.length - 1) % opts.length;
+              audio.sfxSelect();
+            }
+            if (wasPressed(['ArrowDown', 'KeyS'])) {
+              state.subIndex = (state.subIndex + 1) % opts.length;
+              audio.sfxSelect();
+            }
+            if (wasPressed(['Enter', 'KeyZ', 'Space'])) {
+              executeMenuSelection(opts[state.subIndex]);
+            }
+          }
+        }
+
+        function updateDodge(dt) {
+          state.dodgeTimer += dt;
+          if (state.soul.invuln > 0) state.soul.invuln = Math.max(0, state.soul.invuln - dt);
+
+          // Spawn phase attacks
+          if (state.phase === 1) updatePhase1Attacks(dt);
+          else if (state.phase === 2) updatePhase2Attacks(dt);
+          else updatePhase3Attacks(dt);
+
+          // Soul movement
+          let mx = joyVector.x;
+          let my = joyVector.y;
+          if (isDown(['ArrowLeft', 'KeyA'])) mx -= 1;
+          if (isDown(['ArrowRight', 'KeyD'])) mx += 1;
+          if (isDown(['ArrowUp', 'KeyW'])) my -= 1;
+          if (isDown(['ArrowDown', 'KeyS'])) my += 1;
+
+          const mag = Math.hypot(mx, my);
+          if (mag > 1) {
+            mx /= mag;
+            my /= mag;
+          }
+
+          const s = state.soul;
+          if (s.blue) {
+            s.x += mx * s.speed * dt;
+            const jumpHeld = isDown(['ArrowUp', 'KeyW', 'Space', 'KeyZ']) || joyVector.y < -0.55;
+            if (s.onGround && (wasPressed(['ArrowUp', 'KeyW', 'Space', 'KeyZ']) || joyVector.y < -0.6)) {
+              s.vy = -268;
+              s.onGround = false;
+              audio.tone(360, 0.06, 'square', 0.09, 520);
+            }
+            if (!jumpHeld && s.vy < -95) {
+              s.vy *= 0.6;
+            }
+            s.vy += 630 * dt;
+            s.y += s.vy * dt;
+
+            const floorY = state.box.y + state.box.h - s.size / 2 - 3;
+            if (s.y >= floorY) {
+              s.y = floorY;
+              s.vy = 0;
+              s.onGround = true;
+            } else {
+              s.onGround = false;
+            }
+          } else {
+            s.x += mx * s.speed * dt;
+            s.y += my * s.speed * dt;
+          }
+
+          // Clamp inside battle box
+          const pad = s.size / 2 + 3;
+          s.x = Math.max(state.box.x + pad, Math.min(state.box.x + state.box.w - pad, s.x));
+          s.y = Math.max(state.box.y + pad, Math.min(state.box.y + state.box.h - pad, s.y));
+
+          // Update warnings
+          for (let i = state.warnings.length - 1; i >= 0; i--) {
+            const w = state.warnings[i];
+            w.timer -= dt;
+            if (w.kind === 'page_lane') w.y = state.box.y;
+            if (w.timer <= 0) {
+              w.onExpire();
+              state.warnings.splice(i, 1);
+            }
+          }
+
+          // Update bullets & collision
+          const hitHalf = 4.5; // forgiving pixel hitbox inside 14x14 heart
+          for (let i = state.bullets.length - 1; i >= 0; i--) {
+            const b = state.bullets[i];
+            if (b.kind === 'page') {
+              b.y += b.vy * dt;
+              b.swayPhase += dt * 4;
+              b.x = b.baseX + Math.sin(b.swayPhase) * b.swayAmp;
+            } else if (b.kind === 'text_beam' || b.kind === 'floor_bar') {
+              b.x += b.vx * dt;
+            } else if (b.kind === 'ink_blot') {
+              b.x += b.vx * dt;
+              b.y += b.vy * dt;
+            }
+
+            // AABB check
+            const bw = b.w / 2;
+            const bh = b.h / 2;
+            if (
+              Math.abs(s.x - b.x) < hitHalf + bw &&
+              Math.abs(s.y - b.y) < hitHalf + bh
+            ) {
+              damagePlayer(b.dmg);
+              if (b.kind !== 'floor_bar' && b.kind !== 'text_beam') {
+                state.bullets.splice(i, 1);
+                continue;
+              }
+            }
+
+            // Cull offscreen
+            if (
+              b.x < state.box.x - 100 ||
+              b.x > state.box.x + state.box.w + 100 ||
+              b.y < state.box.y - 60 ||
+              b.y > state.box.y + state.box.h + 50
+            ) {
+              state.bullets.splice(i, 1);
+            }
+          }
+
+          // End of dodge phase
+          if (state.dodgeTimer >= state.dodgeDuration) {
+            enterPlayerMenu();
+          }
+        }
+
+        // ============================================================
+        // 11. TEXT HELPERS (TYPEWRITER + STRIKETHROUGH + GLITCH)
+        // ============================================================
+        // Parses ~~word~~ segments cleanly
+        function parseTextTokens(str) {
+          const tokens = [];
+          const parts = str.split(/(~~.*?~~)/g);
+          for (const part of parts) {
+            if (!part) continue;
+            if (part.startsWith('~~') && part.endsWith('~~')) {
+              tokens.push({ text: part.slice(2, -2), strike: true });
+            } else {
+              tokens.push({ text: part, strike: false });
+            }
+          }
+          return tokens;
+        }
+
+        function getCleanTextLength(str) {
+          return parseTextTokens(str).reduce((sum, t) => sum + t.text.length, 0);
+        }
+
+        function getCleanCharAt(str, idx) {
+          const joined = parseTextTokens(str)
+            .map((t) => t.text)
+            .join('');
+          return joined[idx] || '';
+        }
+
+        const GLITCH_CHARS = ['▓', '░', '█', '#', '?', '¿'];
+        function drawRichDialogueText(rawText, visibleCount, x, y, maxWidth, lineHeight, madness) {
+          const tokens = parseTextTokens(rawText);
+          // Build character list with strike metadata
+          const chars = [];
+          let count = 0;
+          for (const tok of tokens) {
+            for (const ch of tok.text) {
+              if (count >= visibleCount) break;
+              chars.push({ ch, strike: tok.strike });
+              count++;
+            }
+          }
+
+          // Word wrap by spaces
+          ctx.font = FONT;
+          const lines = [];
+          let currentLine = [];
+          let currentWord = [];
+
+          const flushWord = () => {
+            if (currentWord.length === 0) return;
+            const testStr = [...currentLine, ...currentWord].map((c) => c.ch).join('');
+            if (ctx.measureText(testStr).width > maxWidth && currentLine.length > 0) {
+              lines.push(currentLine);
+              currentLine = [...currentWord];
+            } else {
+              currentLine.push(...currentWord);
+            }
+            currentWord = [];
+          };
+
+          for (const item of chars) {
+            if (item.ch === ' ') {
+              flushWord();
+              if (currentLine.length > 0) currentLine.push(item);
+            } else {
+              currentWord.push(item);
+            }
+          }
+          flushWord();
+          if (currentLine.length > 0) lines.push(currentLine);
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          const charW = 10.2;
+
+          for (let li = 0; li < lines.length; li++) {
+            let cx = x;
+            const cy = y + li * lineHeight;
+            for (let ci = 0; ci < lines[li].length; ci++) {
+              const item = lines[li][ci];
+              let drawCh = item.ch;
+              let jx = 0;
+              let jy = 0;
+              let color = '#ffffff';
+
+              // Glitch corruption based on madness
+              if (madness > 0.4 && item.ch !== ' ') {
+                const seed = Math.sin((state.time * 18 + ci * 7 + li * 13) * 1.7);
+                if (madness > 0.65 && seed > 0.86) {
+                  drawCh = GLITCH_CHARS[(ci + Math.floor(state.time * 12)) % GLITCH_CHARS.length];
+                  color = '#f87171';
+                }
+                if (seed > 0.72) {
+                  jy = (Math.random() - 0.5) * (madness * 4);
+                  jx = (Math.random() - 0.5) * (madness * 2);
+                }
+              }
+
+              ctx.fillStyle = color;
+              ctx.fillText(drawCh, Math.round(cx + jx), Math.round(cy + jy));
+
+              const w = ctx.measureText(item.ch).width || charW;
+              if (item.strike) {
+                ctx.fillStyle = '#f87171';
+                ctx.fillRect(Math.round(cx), Math.round(cy + 8), Math.ceil(w), 2);
+              }
+              cx += w;
+            }
+          }
+        }
+
+        // ============================================================
+        // 12. PIXEL ART RENDERERS
+        // ============================================================
+        function drawMatrix(matrix, x, y, scale, palette, flipX = false) {
+          const rows = matrix.length;
+          const cols = matrix[0].length;
+          const ox = Math.round(x - (cols * scale) / 2);
+          const oy = Math.round(y - (rows * scale) / 2);
+
+          for (let r = 0; r < rows; r++) {
+            const row = matrix[r];
+            for (let c = 0; c < cols; c++) {
+              const key = row[flipX ? cols - 1 - c : c];
+              const col = palette[key];
+              if (!col) continue;
+              ctx.fillStyle = col;
+              ctx.fillRect(ox + c * scale, oy + r * scale, scale, scale);
+            }
+          }
+        }
+
+        function drawSoul(x, y, blue, blinking) {
+          if (blinking && Math.floor(state.time * 16) % 2 === 0) return;
+          const pal = {
+            '1': blue ? '#3b82f6' : '#ef4444',
+          };
+          drawMatrix(HEART_SPRITE, x, y, 1, pal);
+        }
+
+        function drawArchiveBackground() {
+          // Subtle monochrome pixel pillars & bookshelves on far edges
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(0, 0, W, H);
+
+          const drawShelf = (sx) => {
+            ctx.fillStyle = '#11141c';
+            ctx.fillRect(sx, 40, 56, 400);
+            ctx.fillStyle = '#1a1f2b';
+            ctx.fillRect(sx + 4, 40, 48, 400);
+            for (let row = 58; row < 420; row += 44) {
+              ctx.fillStyle = '#0b0d13';
+              ctx.fillRect(sx + 6, row, 44, 34);
+              // Little book spines
+              for (let bx = 8; bx < 46; bx += 7) {
+                ctx.fillStyle = (bx + row) % 3 === 0 ? '#272f40' : '#1e2433';
+                ctx.fillRect(sx + bx, row + 8, 5, 26);
+              }
+            }
+          };
+
+          drawShelf(14);
+          drawShelf(W - 70);
+
+          // Floating dust pixels
+          for (const d of state.dust) {
+            ctx.fillStyle = `rgba(226, 232, 240, ${d.alpha})`;
+            ctx.fillRect(Math.round(d.x), Math.round(d.y), 2, 2);
+          }
+        }
+
+        function drawBoss() {
+          if (state.bossAlpha <= 0) return;
+          ctx.save();
+          ctx.globalAlpha = state.bossAlpha;
+
+          const madness = state.madness;
+          const bob = state.mode === 'win' ? 0 : Math.sin(state.time * (2.2 + madness * 3)) * (2 + madness * 2);
+          const jitterX = madness > 0.55 || state.glitchBurst > 0 ? (Math.random() - 0.5) * (madness * 6 + state.glitchBurst * 10) : 0;
+          const bx = 320 + jitterX;
+          const by = 114 + bob;
+          const scale = 3;
+
+          const pal = {
+            '1': '#e2e8f0',
+            '2': '#94a3b8',
+            '3': '#475569',
+            '4': '#050508',
+            '5': madness > 0.7 ? '#cbd5e1' : '#f8fafc',
+          };
+
+          // Chromatic RGB ghost split in Phase 3 / glitch burst
+          if (madness > 0.65 || state.glitchBurst > 0) {
+            const split = 3 + madness * 4;
+            ctx.globalAlpha = state.bossAlpha * 0.35;
+            drawMatrix(BOSS_SPRITE, bx - split, by, scale, { '1': '#ef4444', '2': '#ef4444', '5': '#ef4444' });
+            drawMatrix(BOSS_SPRITE, bx + split, by, scale, { '1': '#38bdf8', '2': '#38bdf8', '5': '#38bdf8' });
+            ctx.globalAlpha = state.bossAlpha;
+          }
+
+          // Main body with optional horizontal row slice glitch
+          const rows = BOSS_SPRITE.length;
+          const cols = BOSS_SPRITE[0].length;
+          const ox = Math.round(bx - (cols * scale) / 2);
+          const oy = Math.round(by - (rows * scale) / 2);
+
+          for (let r = 0; r < rows; r++) {
+            let rowShift = 0;
+            if ((madness > 0.5 || state.glitchBurst > 0) && Math.random() < 0.08 + state.glitchBurst * 0.4) {
+              rowShift = Math.round((Math.random() - 0.5) * 14);
+            }
+            const row = BOSS_SPRITE[r];
+            for (let c = 0; c < cols; c++) {
+              const col = pal[row[c]];
+              if (!col) continue;
+              ctx.fillStyle = col;
+              ctx.fillRect(ox + c * scale + rowShift, oy + r * scale, scale, scale);
+            }
+          }
+
+          // Cracks on robe in Phase 2+
+          if (state.phase >= 2 && state.mode !== 'win') {
+            ctx.fillStyle = '#050508';
+            ctx.fillRect(ox + 28, oy + 48, 3, 12);
+            ctx.fillRect(ox + 31, oy + 60, 3, 9);
+            ctx.fillRect(ox + 64, oy + 54, 3, 15);
+          }
+
+          // Floating hands holding archive pages / claws
+          const handBob = Math.cos(state.time * 3.1) * 4;
+          const handCol = madness > 0.75 ? '#fca5a5' : '#e2e8f0';
+          ctx.fillStyle = handCol;
+          ctx.fillRect(Math.round(bx - 64), Math.round(by + 10 + handBob), 12, 12);
+          ctx.fillRect(Math.round(bx + 52), Math.round(by + 10 - handBob), 12, 12);
+
+          // Glowing Eyes inside void face
+          const eyeY = oy + 23;
+          const leftEyeX = ox + 36;
+          const rightEyeX = ox + 54;
+          let eyeCol = '#ffffff';
+          let eyeW = 6;
+          let eyeH = 6;
+
+          if (state.bossEyeMode === 'wide') {
+            eyeW = 6;
+            eyeH = 8;
+            if (Math.random() < 0.06) eyeCol = '#fde047';
+          } else if (state.bossEyeMode === 'crazy') {
+            eyeCol = Math.random() < 0.35 ? '#ef4444' : '#ffffff';
+            eyeW = 8;
+            eyeH = 8;
+          } else if (state.bossEyeMode === 'sad') {
+            eyeCol = '#fde68a';
+            eyeW = 6;
+            eyeH = 4;
+          }
+
+          const blink = state.bossEyeMode === 'calm' && Math.sin(state.time * 1.4) > 0.985;
+          if (!blink) {
+            ctx.fillStyle = eyeCol;
+            ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
+            const rOffset = state.bossEyeMode === 'crazy' ? Math.round((Math.random() - 0.5) * 3) : 0;
+            ctx.fillRect(rightEyeX, eyeY + rOffset, eyeW, eyeH);
+          }
+
+          ctx.restore();
+        }
+
+        function drawHUD() {
+          // Top clean bar
+          ctx.fillStyle = '#050507';
+          ctx.fillRect(0, 0, W, 38);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(0, 38, W, 2);
+
+          ctx.font = FONT_SM;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('ВЫ', 18, 20);
+
+          ctx.fillStyle = '#facc15';
+          ctx.fillText('HP', 54, 20);
+
+          // Undertale yellow-on-red HP bar
+          const barX = 80;
+          const barY = 11;
+          const barW = 110;
+          const barH = 18;
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(barX, barY, barW, barH);
+          const fillW = Math.round((state.hp / MAX_HP) * barW);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(barX, barY, fillW, barH);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`${state.hp} / ${MAX_HP}`, barX + barW + 10, 20);
+
+          // Attempts & Phase
+          const attemptDisplay = Math.min(MAX_ATTEMPTS, state.attemptsUsed + 1);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText(`Попытка ${attemptDisplay}/${MAX_ATTEMPTS}`, 276, 20);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = state.phase === 3 ? '#f87171' : state.phase === 2 ? '#fde047' : '#e2e8f0';
+          ctx.fillText(PHASE_NAMES[state.phase], W - 18, 20);
+        }
+
+        function drawBox(x, y, w, h, borderCol = '#ffffff') {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(Math.round(x) + 1.5, Math.round(y) + 1.5, Math.round(w) - 3, Math.round(h) - 3);
+        }
+
+        function drawActionButtons(interactive) {
+          const labels = ['ДЕЙСТВИЕ', 'ПРЕДМЕТ', 'ПОЩАДА'];
+          const icons = ['!', '+', '♥'];
+          const bw = 172;
+          const bh = 40;
+          const gap = 30;
+          const startX = (W - (bw * 3 + gap * 2)) / 2;
+          const y = 412;
+
+          for (let i = 0; i < 3; i++) {
+            const x = startX + i * (bw + gap);
+            const selected = interactive && state.menuLayer === 'root' && state.rootIndex === i;
+            const readySpare = i === 2 && state.phase === 3 && state.empathyCount >= 2;
+            const border = selected ? '#facc15' : readySpare ? '#fde68a' : '#f97316';
+            const textCol = selected ? '#facc15' : readySpare ? '#fde68a' : '#f97316';
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x, y, bw, bh);
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+
+            if (selected) {
+              drawSoul(x + 22, y + bh / 2, false, false);
+            } else {
+              ctx.font = FONT;
+              ctx.fillStyle = textCol;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(icons[i], x + 22, y + bh / 2);
+            }
+
+            ctx.font = FONT;
+            ctx.fillStyle = textCol;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labels[i], x + 38, y + bh / 2 + 1);
+
+            if (interactive) {
+              state.clickableZones.push({
+                x,
+                y,
+                w: bw,
+                h: bh,
+                action: () => {
+                  audio.sfxConfirm();
+                  state.rootIndex = i;
+                  state.subIndex = 0;
+                  state.menuLayer = i === 0 ? 'act' : i === 1 ? 'item' : 'mercy';
+                },
+              });
+            }
+          }
+
+          if (!isTouchDevice) {
+            ctx.font = '12px "Courier New", Consolas, monospace';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Стрелки/WASD — ход · Z/Enter — выбор · X — назад · Esc — пауза · M — звук', W / 2, 466);
+          }
+        }
+
+        // ============================================================
+        // 13. MAIN RENDER
+        // ============================================================
+        function render() {
+          state.clickableZones = [];
+          ctx.save();
+
+          // Screen shake offset
+          if (state.shakeTime > 0) {
+            const sx = (Math.random() - 0.5) * state.shakeMag * 2;
+            const sy = (Math.random() - 0.5) * state.shakeMag * 2;
+            ctx.translate(Math.round(sx), Math.round(sy));
+          }
+
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, W, H);
+
+          if (state.mode === 'title') {
+            renderTitle();
+          } else if (state.mode === 'win') {
+            renderWin();
+          } else if (state.mode === 'lose') {
+            renderLose();
+          } else {
+            drawArchiveBackground();
+            drawBoss();
+            drawHUD();
+
+            if (state.mode === 'intro' || state.mode === 'dialogue') {
+              renderDialogueView();
+            } else if (state.mode === 'menu') {
+              renderMenuView();
+            } else if (state.mode === 'dodge') {
+              renderDodgeView();
+            } else if (state.mode === 'retry') {
+              renderRetryView();
+            }
+
+            if (state.mode === 'pause') {
+              // Render underlying scene lightly then pause overlay
+              if (state.prevModeBeforePause === 'dodge') renderDodgeView();
+              else if (state.prevModeBeforePause === 'menu') renderMenuView();
+              else renderDialogueView();
+              renderPauseOverlay();
+            }
+          }
+
+          // Particles
+          for (const p of state.particles) {
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+          }
+          ctx.globalAlpha = 1;
+
+          // Glitch horizontal scan-bands in Phase 3
+          if (
+            (state.phase === 3 && state.madness > 0.7 && !state.lucidityActive && state.mode !== 'win') ||
+            state.glitchBurst > 0
+          ) {
+            const count = state.glitchBurst > 0 ? 5 : Math.random() < 0.25 ? 2 : 0;
+            for (let i = 0; i < count; i++) {
+              const gy = Math.random() * H;
+              const gh = 2 + Math.random() * 5;
+              ctx.fillStyle = Math.random() < 0.5 ? 'rgba(239, 68, 68, 0.22)' : 'rgba(56, 189, 248, 0.22)';
+              ctx.fillRect(0, Math.round(gy), W, Math.round(gh));
+            }
+          }
+
+          // Scene fade
+          if (state.fadeAlpha > 0) {
+            ctx.fillStyle = `rgba(0, 0, 0, ${state.fadeAlpha})`;
+            ctx.fillRect(-20, -20, W + 40, H + 40);
+          }
+
+          ctx.restore();
+        }
+
+        function renderTitle() {
+          drawArchiveBackground();
+          // Decorative title frame
+          drawBox(110, 118, 420, 210, '#ffffff');
+          drawSoul(W / 2, 152, false, false);
+
+          ctx.font = FONT_LG;
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('АРХИВ НУЛЛЬ', W / 2, 208);
+
+          ctx.font = FONT_SM;
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('Зал забытых страниц', W / 2, 246);
+
+          if (Math.floor(state.time * 2.2) % 2 === 0) {
+            ctx.font = FONT;
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Нажмите Enter или коснитесь экрана', W / 2, 294);
+          }
+
+          ctx.font = '13px "Courier New", Consolas, monospace';
+          ctx.fillStyle = '#64748b';
+          ctx.fillText('Стрелки / WASD — движение · Z / Enter — далее · X — назад · Esc — пауза', W / 2, 386);
+        }
+
+        function renderDialogueView() {
+          const bx = 32;
+          const by = 228;
+          const bw = 576;
+          const bh = 166;
+          drawBox(bx, by, bw, bh);
+
+          const entry = state.dialogueQueue[state.dialogueIndex];
+          if (entry) {
+            let textY = by + 22;
+            if (entry.speaker) {
+              ctx.font = FONT_SM;
+              ctx.fillStyle = entry.whisper ? '#fde68a' : '#94a3b8';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'top';
+              ctx.fillText(entry.speaker + ':', bx + 22, by + 18);
+              textY = by + 44;
+            }
+            drawRichDialogueText(
+              entry.text,
+              Math.floor(state.typeIndex),
+              bx + 22,
+              textY,
+              bw - 44,
+              26,
+              entry.whisper ? 0 : state.madness
+            );
+
+            const done = state.typeIndex >= getCleanTextLength(entry.text);
+            if (done && Math.floor(state.time * 3) % 2 === 0) {
+              ctx.font = FONT_SM;
+              ctx.fillStyle = '#facc15';
+              ctx.textAlign = 'right';
+              ctx.fillText('▼ Z / Enter', bx + bw - 18, by + bh - 24);
+            }
+          }
+
+          drawActionButtons(false);
+        }
+
+        function renderMenuView() {
+          const bx = 32;
+          const by = 228;
+          const bw = 576;
+          const bh = 166;
+          drawBox(bx, by, bw, bh);
+
+          if (state.menuLayer === 'root') {
+            drawRichDialogueText(state.menuHint, 999, bx + 22, by + 24, bw - 44, 26, 0);
+            ctx.font = FONT_SM;
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText('Выберите действие кнопками ниже.', bx + 22, by + 128);
+          } else {
+            const opts = getActiveMenuOptions();
+            const title =
+              state.menuLayer === 'act' ? 'ДЕЙСТВИЕ' : state.menuLayer === 'item' ? 'ПРЕДМЕТ' : 'ПОЩАДА';
+
+            ctx.font = FONT_SM;
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`${title}  (X — назад)`, bx + 22, by + 16);
+
+            for (let i = 0; i < opts.length; i++) {
+              const opt = opts[i];
+              const oy = by + 46 + i * 34;
+              const selected = i === state.subIndex;
+
+              if (selected) {
+                drawSoul(bx + 34, oy + 9, false, false);
+              }
+              ctx.font = FONT;
+              ctx.fillStyle = opt.disabled ? '#475569' : selected ? '#facc15' : '#ffffff';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'top';
+              ctx.fillText(opt.label, bx + 52, oy);
+
+              state.clickableZones.push({
+                x: bx + 16,
+                y: oy - 4,
+                w: bw - 32,
+                h: 30,
+                action: () => {
+                  state.subIndex = i;
+                  executeMenuSelection(opt);
+                },
+              });
+            }
+          }
+
+          drawActionButtons(true);
+        }
+
+        function renderDodgeView() {
+          const b = state.box;
+          drawBox(b.x, b.y, b.w, b.h, state.soul.blue ? '#60a5fa' : '#ffffff');
+
+          // Phase 2 Blue Soul prompt
+          if (state.soul.blue) {
+            ctx.font = FONT_SM;
+            ctx.fillStyle = '#60a5fa';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('ТЯЖЕСТЬ АРХИВА — ПРЫГАЙ (↑ / W / Пробел)', W / 2, b.y - 6);
+          }
+
+          // Phase 3 Mid-phase lucidity whisper banner
+          if (state.lucidityActive) {
+            drawBox(70, 386, 500, 62, '#fde68a');
+            ctx.font = FONT_SM;
+            ctx.fillStyle = '#fde68a';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('«...Постой. Я ведь просто боялся,', W / 2, 408);
+            ctx.fillText('что на последней странице никого не останется...»', W / 2, 428);
+          }
+
+          // Render warnings (0.5s red indicators)
+          for (const w of state.warnings) {
+            const flash = Math.floor(w.timer * 18) % 2 === 0;
+            ctx.save();
+            ctx.strokeStyle = flash ? '#ef4444' : '#991b1b';
+            ctx.fillStyle = flash ? '#ef4444' : '#fca5a5';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+
+            if (w.kind === 'page_lane') {
+              ctx.beginPath();
+              ctx.moveTo(w.x, b.y + 4);
+              ctx.lineTo(w.x, b.y + b.h - 4);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.font = FONT_SM;
+              ctx.textAlign = 'center';
+              ctx.fillText('!', w.x, b.y + 14);
+            } else if (w.kind === 'h_line') {
+              ctx.beginPath();
+              ctx.moveTo(b.x + 4, w.y);
+              ctx.lineTo(b.x + b.w - 4, w.y);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.font = FONT_SM;
+              ctx.textAlign = 'center';
+              ctx.fillText('!', w.fromLeft ? b.x + 12 : b.x + b.w - 12, w.y + 4);
+            } else if (w.kind === 'aim_line') {
+              ctx.beginPath();
+              ctx.moveTo(w.sx, w.sy);
+              ctx.lineTo(w.sx + Math.cos(w.ang) * 230, w.sy + Math.sin(w.ang) * 230);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.fillRect(Math.round(w.sx - 4), Math.round(w.sy - 4), 8, 8);
+            } else if (w.kind === 'floor_warn') {
+              const ex = w.fromLeft ? b.x + 12 : b.x + b.w - 12;
+              const ey = b.y + b.h - w.barHeight / 2;
+              ctx.setLineDash([]);
+              ctx.fillRect(Math.round(ex - 6), Math.round(b.y + b.h - w.barHeight), 12, w.barHeight);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = FONT_SM;
+              ctx.textAlign = 'center';
+              ctx.fillText('!', ex, ey + 4);
+            }
+            ctx.restore();
+          }
+
+          // Clip projectiles to slightly outside box so bars enter cleanly
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+          ctx.clip();
+
+          for (const bl of state.bullets) {
+            if (bl.kind === 'page') {
+              drawMatrix(PAGE_SPRITE, bl.x, bl.y, 1, {
+                '1': '#e2e8f0',
+                '2': '#cbd5e1',
+                '3': '#475569',
+              });
+            } else if (bl.kind === 'ink_blot') {
+              drawMatrix(INK_SPRITE, bl.x, bl.y, 1, {
+                '1': '#cbd5e1',
+                '2': '#475569',
+                '3': '#0f172a',
+              });
+            } else if (bl.kind === 'text_beam') {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(Math.round(bl.x - bl.w / 2), Math.round(bl.y - bl.h / 2), bl.w, bl.h);
+              ctx.fillStyle = '#000000';
+              ctx.font = 'bold 11px "Courier New", Consolas, monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(bl.label, Math.round(bl.x), Math.round(bl.y) + 1);
+            } else if (bl.kind === 'floor_bar') {
+              ctx.fillStyle = '#e2e8f0';
+              ctx.fillRect(Math.round(bl.x - bl.w / 2), Math.round(bl.y - bl.h / 2), bl.w, bl.h);
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(Math.round(bl.x - bl.w / 2 + 3), Math.round(bl.y - bl.h / 2 + 3), bl.w - 6, 4);
+            }
+          }
+
+          // Draw player soul
+          drawSoul(state.soul.x, state.soul.y, state.soul.blue, state.soul.invuln > 0);
+          ctx.restore();
+
+          // Phase timer progress bar cleanly below battle box
+          const prog = Math.min(1, state.dodgeTimer / state.dodgeDuration);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(220, 390, 200, 5);
+          ctx.fillStyle = state.phase === 3 ? '#f87171' : '#ffffff';
+          ctx.fillRect(220, 390, Math.round(200 * prog), 5);
+        }
+
+        function renderRetryView() {
+          drawBox(120, 232, 400, 150, '#ef4444');
+          // Cracked soul
+          drawMatrix(HEART_SPRITE, 320, 268, 2, { '1': '#ef4444' });
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(318, 255, 3, 26);
+
+          ctx.font = FONT_MD;
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('ДУША НАДЛОМИЛАСЬ', W / 2, 306);
+
+          ctx.font = FONT_SM;
+          ctx.fillStyle = '#cbd5e1';
+          const left = MAX_ATTEMPTS - state.attemptsUsed;
+          ctx.fillText(`Осталось попыток: ${left} · Возврат в начало фазы`, W / 2, 334);
+
+          if (state.retryTimer > 0.35) {
+            ctx.font = FONT;
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('[ Попробовать снова ]', W / 2, 362);
+          }
+        }
+
+        function renderPauseOverlay() {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+          ctx.fillRect(0, 0, W, H);
+          drawBox(170, 140, 300, 190, '#ffffff');
+
+          ctx.font = FONT_MD;
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('ПАУЗА', W / 2, 174);
+
+          const opts = [
+            'Продолжить',
+            `Звук: ${audio.muted ? 'Выкл' : 'Вкл'}`,
+            'Начать заново',
+          ];
+
+          for (let i = 0; i < opts.length; i++) {
+            const oy = 222 + i * 36;
+            const sel = i === state.pauseIndex;
+            if (sel) drawSoul(214, oy, false, false);
+            ctx.font = FONT;
+            ctx.fillStyle = sel ? '#facc15' : '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.fillText(opts[i], 234, oy);
+
+            state.clickableZones.push({
+              x: 190,
+              y: oy - 16,
+              w: 260,
+              h: 32,
+              action: () => {
+                state.pauseIndex = i;
+                if (i === 0) {
+                  state.mode = state.prevModeBeforePause;
+                  audio.sfxConfirm();
+                } else if (i === 1) {
+                  audio.toggleMute();
+                  audio.sfxSelect();
+                } else {
+                  audio.sfxConfirm();
+                  startFade(() => resetFullGame());
+                }
+              },
+            });
+          }
+        }
+
+        function renderWin() {
+          drawArchiveBackground();
+          drawBoss();
+
+          // Warm glow at center as boss fades
+          if (state.bossAlpha < 0.7) {
+            ctx.fillStyle = `rgba(253, 230, 138, ${Math.min(0.18, (1 - state.bossAlpha) * 0.2)})`;
+            ctx.fillRect(0, 0, W, H);
+          }
+
+          drawBox(95, 224, 450, 174, '#fde68a');
+          ctx.font = FONT_MD;
+          ctx.fillStyle = '#fde68a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('ТЫ ЗАПОМНИЛ ЕГО', W / 2, 266);
+
+          ctx.font = FONT_SM;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('Архивариус Нулль растворился в тёплом свете.', W / 2, 304);
+          ctx.fillText('На пустой странице наконец появилось его имя.', W / 2, 328);
+
+          if (state.endTimer > 3.0) {
+            ctx.font = FONT;
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Enter / тап — на заставку', W / 2, 370);
+          }
+        }
+
+        function renderLose() {
+          ctx.fillStyle = '#050507';
+          ctx.fillRect(0, 0, W, H);
+
+          // Shatter cracks across screen
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 90);
+          ctx.lineTo(320, 240);
+          ctx.lineTo(640, 130);
+          ctx.moveTo(120, 480);
+          ctx.lineTo(320, 240);
+          ctx.lineTo(540, 480);
+          ctx.stroke();
+
+          // Falling broken soul shards
+          ctx.fillStyle = '#ef4444';
+          for (const s of state.shards) {
+            ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+          }
+
+          ctx.font = FONT_LG;
+          ctx.fillStyle = '#ef4444';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('GAME OVER', W / 2, 165);
+
+          ctx.font = FONT;
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText('«Теперь ты в архиве...»', W / 2, 225);
+
+          if (state.endTimer > 2.2) {
+            ctx.font = FONT;
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Enter / тап — начать заново', W / 2, 320);
+          }
+        }
+
+        // ============================================================
+        // 14. CANVAS CLICK / TAP INTERACTION
+        // ============================================================
+        canvas.addEventListener('pointerdown', (e) => {
+          audio.ensure();
+          const rect = canvas.getBoundingClientRect();
+          const cx = ((e.clientX - rect.left) / rect.width) * W;
+          const cy = ((e.clientY - rect.top) / rect.height) * H;
+
+          for (const z of state.clickableZones) {
+            if (cx >= z.x && cx <= z.x + z.w && cy >= z.y && cy <= z.y + z.h) {
+              z.action();
+              return;
+            }
+          }
+
+          if (['title', 'intro', 'dialogue', 'retry', 'win', 'lose'].includes(state.mode)) {
+            triggerActionKey('Enter');
+          }
+        });
+
+        // ============================================================
+        // 15. MAIN REQUESTANIMATIONFRAME LOOP WITH DELTA TIME
+        // ============================================================
+        let lastTime = performance.now();
+        function loop(now) {
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+
+          update(dt);
+          render();
+          clearJustPressed();
+
+          requestAnimationFrame(loop);
+        }
+
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Архив Нулль",
+  "description": "Пиксельная мини-игра в стиле 8-битного босс-файта с диалогами, уклонением в рамке и выбором пощады.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
